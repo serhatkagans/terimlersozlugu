@@ -8,6 +8,21 @@ const nextConfig: NextConfig = {
   basePath,
   distDir: process.env.NEXT_DIST_DIR || ".next",
   env: { NEXT_PUBLIC_BASE_PATH: basePath },
+  // Güvenlik: sürüm/çatı bilgisini sızdırma, tarayıcıya sıkı davranış başlıkları gönder.
+  // HSTS (Strict-Transport-Security) sunucudaki Apache tarafından ekleniyor; burada tekrar eklenmez.
+  poweredByHeader: false,
+  headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        ],
+      },
+    ];
+  },
 };
 
 export default nextConfig;
