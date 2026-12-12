@@ -531,3 +531,6 @@ body{padding-bottom:calc(62px + env(safe-area-inset-bottom))}dialog{margin-botto
 @media(prefers-reduced-motion:no-preference){.home-tag{animation:home-tag .5s cubic-bezier(.2,1.4,.4,1) both}@keyframes home-tag{from{opacity:0;transform:rotate(-8deg) scale(.7)}}}
 @media(max-width:760px){.home-start h1{font-size:36px;letter-spacing:-1.2px}.home-tag{font-size:17px;padding:6px 14px;margin-bottom:18px}.home-start>p.home-lead{font-size:15px;padding-right:0}.home-stats{gap:8px;margin-bottom:20px}.home-stats li{flex:1;min-width:0;padding:10px 12px;font-size:10px;letter-spacing:.8px}.home-stats b{font-size:24px}}
 @media(max-width:760px){.home-start>.eyebrow{padding-right:56px}}
+
+/* Emeği geçenler: Yöneticiler ve terim ekleyenler ara başlıkları. */
+.people-heading{margin:30px 0 0;font-size:22px}
