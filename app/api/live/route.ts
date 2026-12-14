@@ -14,9 +14,12 @@ function questions(ask:string,group:string,count:number):LiveQ[]{const {words,wo
 return shuffle(pool).slice(0,count).map(w=>{const o=choices(w,words,4,Math.random,ask==='meaning'?hint:undefined),k=works.find(x=>x.id===w.work),correct=o.findIndex(x=>x.id===w.id),image=ownArt(w,ill);
 const tag=k&&(ask==='meaning'||!inTitle(w.word,k.title))?`${emojiOf(k.id)} ${k.title}`:'';
 return ask==='meaning'?{prompt:w.word,tag,options:o.map(x=>hideWords(hint(x),w.word)),correct,answer:hint(w),image,hint:true}:{prompt:hideWords(hint(w),w.word),tag,options:o.map(x=>x.word),correct,answer:w.word,image};});}
-// Oyunun o anki görünümü (?pin=482913&token=… ya da &host=…). Ekranlar bu adresi saniyede bir yoklar; bu yüzden hız sınırı yoktur.
-export async function GET(request:Request){const q=new URL(request.url).searchParams,g=findLive(q.get('pin'));if(!g)return gone();
-return Response.json(viewLive(g,q.get('token'),q.get('host')===g.host));}
+// Oyunun o anki görünümü (?pin=482913). Ekranlar bu adresi saniyede bir yoklar; bu yüzden hız sınırı yoktur.
+// Oyuncu anahtarı ve öğretmenin oyun anahtarı adreste değil başlıkta gelir (x-live-token / x-live-host): adres sunucu günlüklerine yazılır.
+// Adresteki ?token= / ?host= yalnızca güncelleme öncesi açık kalmış sekmeler için okunur.
+export async function GET(request:Request){const q=new URL(request.url).searchParams,h=request.headers,g=findLive(q.get('pin'));if(!g)return gone();
+const host=h.get('x-live-host')??q.get('host');
+return Response.json(viewLive(g,h.get('x-live-token')??q.get('token'),!!host&&host===g.host));}
 // action: create (öğretmen oyunu açar; kahoot verilirse lib/kahoot.ts'teki hazır soru seti kullanılır), join (öğrenci adıyla katılır), answer (şık seçer), next (öğretmen ilerletir), kick (öğretmen bir adı çıkarır).
 export async function POST(request:Request){if(!sameOrigin(request))return fail('Geçersiz istek.',403);
 try{const p=await request.json() as Record<string,unknown>;

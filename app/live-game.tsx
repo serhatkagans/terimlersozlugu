@@ -50,7 +50,7 @@ async function create(){if(busy)return;setBusy(true);setError('');try{const d=aw
 function join(){try{localStorage.setItem(nameKey,name.trim());localStorage.setItem(avatarKey,avatar);}catch{}void act({action:'join',name:name.trim(),avatar,token});}
 useEffect(()=>{if(pin)writeSession(livePinKey,pin);},[pin]);
 // Yoklama: oyun bulunamazsa (yanlış PIN, kapanmış oyun) giriş ekranına dönülür.
-useEffect(()=>{if(!pin)return;let on=true;const load=()=>fetch(`${base}/api/live?pin=${pin}&${secret?`host=${secret}`:`token=${token}`}`).then(async r=>{const d=await r.json();if(!on)return;if(r.status===404)leave(d.error);else if(r.ok)take(d);}).catch(()=>{});
+useEffect(()=>{if(!pin)return;let on=true;const load=()=>fetch(`${base}/api/live?pin=${pin}`,{headers:secret?{'x-live-host':secret}:{'x-live-token':token}}).then(async r=>{const d=await r.json();if(!on)return;if(r.status===404)leave(d.error);else if(r.ok)take(d);}).catch(()=>{});
 load();const t=setInterval(load,1000);return()=>{on=false;clearInterval(t);};},[pin,secret,token]);
 const phase=view?.phase;
 useEffect(()=>{if(phase!=='question')return;const t=setInterval(()=>setNow(clock()),200);return()=>clearInterval(t);},[phase]);
