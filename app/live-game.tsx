@@ -1,10 +1,10 @@
 'use client';
-import {useEffect,useMemo,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import QRCode from 'qrcode';
 import {base,emojiOf,type Word,type Work} from '../lib/words';
 import {AVATARS,type LiveView} from '../lib/live';
 import {KAHOOTS} from '../lib/kahoot';
-import {isMuted,music,setMuted,sfx} from './live-sound';
+import {isMuted,music,setMuted,sfx,unlock} from './live-sound';
 import {seeded} from '../lib/game';
 import {readSession,writeSession} from './dict-ui';
 // Canlı yarışma (Kahoot tarzı): öğretmen oyunu açar ve ekranını tahtaya yansıtır; öğrenciler PIN'i (ya da kare kodu) ve adını girerek bağlanır.
@@ -58,16 +58,23 @@ const link=pin?`${location.origin}${base}/?bolum=oyun&canli=${pin}`:'';
 useEffect(()=>{let on=true;if(link&&secret)QRCode.toDataURL(link,{width:220,margin:2,color:{dark:'#1d0b40',light:'#ffffff'}}).then(u=>{if(on)setQr(u);}).catch(()=>{});return()=>{on=false;};},[link,secret]);
 // Şıkların açılmasına (intro) ve sorunun kapanmasına (left) kalan saniye: sunucunun bildirdiği süreden bu cihazda geçen süre düşülür.
 const isHost=!!view?.host,vq=phase==='question'?view?.q:undefined,spent=Math.max(now,got)-got,intro=vq?Math.max(0,vq.intro-spent)/1000:0,left=vq?Math.max(0,Math.min((view?.time??0)*1000,vq.left-spent))/1000:0;
-const opened=!!vq&&!intro,beep=opened&&left>0&&left<=5?Math.ceil(left):0,ok=view?.me?.ok,joined=view?.count??0,at=view?.at;
+const opened=!!vq&&!intro,beep=opened&&left>0&&left<=5?Math.ceil(left):0,ok=view?.me?.ok,at=view?.at;
 // Sesler: tahtada (öğretmen ekranı) müzik çalar; herkes soru, cevap, tablo ve podyum seslerini kendi cihazında duyar.
 useEffect(()=>{if(!phase){music(null);return;}if(isHost)music(phase==='lobby'?'lobby':phase==='question'?'think':null);
 if(phase==='question')sfx.start();else if(phase==='reveal'){if(isHost)sfx.reveal();else if(ok)sfx.correct();else sfx.wrong();}else if(phase==='board')sfx.board();else if(phase==='end')sfx.fanfare();},[phase,isHost,at,ok]);
 useEffect(()=>()=>music(null),[]);
-useEffect(()=>{if(isHost&&phase==='lobby'&&joined)sfx.join();},[joined,isHost,phase]);
+// Ses kilidi: iPhone'da ses ancak bir dokunuştan sonra açılır; sayfadaki her dokunuş ve tuş kilidi açmayı dener.
+useEffect(()=>{const h=()=>unlock();const evs=['pointerdown','touchend','keydown'];evs.forEach(e=>document.addEventListener(e,h,true));return()=>evs.forEach(e=>document.removeEventListener(e,h,true));},[]);
+// Bekleme salonunda tahtaya her yeni oyuncu düştüğünde "dın dın" çalar; aynı yoklamada birkaç kişi geldiyse sesler arka arkaya sıralanır. Sayfa yenilenince içeridekiler için çalmaz.
+const seen=useRef<Set<string>|null>(null),names=isHost&&phase==='lobby'?(view?.players??[]).map(p=>p.name).join('\n'):null;
+useEffect(()=>{if(names===null){seen.current=null;return;}const list=names?names.split('\n'):[];if(!seen.current){seen.current=new Set(list);return;}
+const fresh=list.filter(n=>!seen.current!.has(n));seen.current=new Set(list);fresh.slice(0,10).forEach((_,i)=>sfx.join(i*.32));},[names]);
 useEffect(()=>{if(opened)sfx.open();},[opened]);
 useEffect(()=>{if(beep)sfx.tick();},[beep]);
 useEffect(()=>{const h=()=>setFull(!!document.fullscreenElement);document.addEventListener('fullscreenchange',h);return()=>document.removeEventListener('fullscreenchange',h);},[]);
-const toggleFull=()=>{if(document.fullscreenElement)void document.exitFullscreen();else void document.querySelector('.live-stage')?.requestFullscreen().catch(()=>{});};
+// iPhone Safari tam ekranı yalnızca videoya verir: desteklenmeyen tarayıcıda düğme gösterilmez.
+const canFull=typeof document!=='undefined'&&!!document.fullscreenEnabled&&typeof HTMLElement.prototype.requestFullscreen==='function';
+const toggleFull=()=>{if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{});else void document.querySelector('.live-stage')?.requestFullscreen().catch(()=>{});};
 const pool=words.filter(w=>!group||w.work===group),active=works.filter(k=>words.some(w=>w.work===k.id));
 const err=error&&<p className="error" role="alert">{error}</p>;
 // Giriş: öğrenci PIN yazar, öğretmen oyun açar.
@@ -83,7 +90,7 @@ if(!pin)return <section className="standalone game live"><header className="game
 <label>Süre<select value={time} onChange={e=>setTime(Number(e.target.value))}>{[10,20,30].map(n=><option key={n} value={n}>{n} saniye</option>)}</select></label></div>
 <button className="primary" disabled={busy||(!kit&&pool.length<4)}>{!kit&&pool.length<4?'Bu grupta yeterli terim yok':'Oyunu aç ↗'}</button></form></div>
 {err}<div className="button-row start"><button className="text-button" onClick={onExit}>← Tek kişilik oyuna dön</button></div></div></section>;
-const stage=(body:React.ReactNode,cls='')=><section className="standalone game live"><div className={`live-stage ${cls}`}>{view&&<div className="live-top"><span>PIN <b>{spaced(view.pin)}</b></span><span>{view.label}</span>{view.at>=0&&<span>Soru <b>{view.at+1}</b>/{view.total}</span>}<span>👥 <b>{view.count}</b></span><button className="live-icon" title={muted?'Sesi aç':'Sesi kapat'} aria-label={muted?'Sesi aç':'Sesi kapat'} onClick={()=>{setMuted(!muted);setMute(!muted);}}><span aria-hidden="true">{muted?'🔇':'🔊'}</span> {muted?'Ses kapalı':'Ses açık'}</button><button className="live-icon" title={full?'Tam ekrandan çık':'Tam ekran'} aria-label={full?'Tam ekrandan çık':'Tam ekran'} onClick={toggleFull}><span aria-hidden="true">⛶</span> {full?'Tam ekrandan çık':'Tam ekran'}</button><button className="live-icon exit" onClick={()=>leave()}><span aria-hidden="true">✕</span> Çık</button></div>}{body}{err}</div></section>;
+const stage=(body:React.ReactNode,cls='')=><section className="standalone game live"><div className={`live-stage ${cls}`}>{view&&<div className="live-top"><span>PIN <b>{spaced(view.pin)}</b></span><span className="live-label">{view.label}</span>{view.at>=0&&<span>Soru <b>{view.at+1}</b>/{view.total}</span>}<span>👥 <b>{view.count}</b></span><button className="live-icon" title={muted?'Sesi aç':'Sesi kapat'} aria-label={muted?'Sesi aç':'Sesi kapat'} onClick={()=>{setMuted(!muted);setMute(!muted);}}><span aria-hidden="true">{muted?'🔇':'🔊'}</span><span className="live-lbl">{muted?'Ses kapalı':'Ses açık'}</span></button>{canFull&&<button className="live-icon live-full" title={full?'Tam ekrandan çık':'Tam ekran'} aria-label={full?'Tam ekrandan çık':'Tam ekran'} onClick={toggleFull}><span aria-hidden="true">⛶</span><span className="live-lbl">{full?'Tam ekrandan çık':'Tam ekran'}</span></button>}<button className="live-icon exit" aria-label="Oyundan çık" onClick={()=>leave()}><span aria-hidden="true">✕</span><span className="live-lbl">Çık</span></button></div>}{body}{err}</div></section>;
 if(!view)return stage(<p className="live-wait">Bağlanılıyor…</p>);
 const {q,result,me,board}=view,host=view.host,last=view.at+1>=view.total;
 const next=(t:string)=><button className="live-next" disabled={busy} onClick={()=>void act({action:'next',host:secret})}>{t}</button>;
