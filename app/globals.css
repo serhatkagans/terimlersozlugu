@@ -100,8 +100,9 @@ progress::-webkit-progress-bar{background:#e5e6e9}progress::-webkit-progress-val
 @keyframes flip{from{transform:rotateY(80deg);opacity:0}to{transform:none;opacity:1}}
 /* ——— Tahmin arayüzü ve oyun ——— */
 .guess.shake{animation:shake .4s}
-.guess-options{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.guess-options button{min-height:46px;font-family:'Plus Jakarta Sans',Arial,sans-serif;font-size:16px;font-weight:700;background:#ffffff;border-radius:10px}
+.guess-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.guess-options button{min-height:46px;min-width:0;padding:8px 10px;overflow-wrap:anywhere;hyphens:auto;font-family:'Plus Jakarta Sans',Arial,sans-serif;font-size:16px;font-weight:700;background:#ffffff;border-radius:10px}
+.mask-card .guess-options button{font-size:15px;line-height:1.25}
 .guess-options button:disabled{text-decoration:line-through;background:#fdeceb}
 .guess-text{display:flex;gap:8px}
 .guess-text input,.suggest-form input,.suggest-form textarea,.suggest-form select{width:100%;border:1px solid #d4d5d8;border-radius:8px;padding:12px;background:#ffffff;color:var(--ink);font:inherit;font-size:15px;line-height:1.5}
